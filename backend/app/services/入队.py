@@ -14,6 +14,8 @@ def 建事件(body: dict) -> dict:
     t = 此刻()
     conn = 连接()
     try:
+        # 单连接单事务：端点校验、事件、留痕、边表全部在同一写入里，
+        # commit 成功则事件与边同在，失败则整体回滚，不留无边事件。
         ep = conn.execute("SELECT * FROM 投递端点 WHERE 端点键=?", (端点键,)).fetchone()
         if not ep:
             raise ValueError("端点不存在")
@@ -25,26 +27,16 @@ def 建事件(body: dict) -> dict:
             "INSERT INTO 事件(事件号,事件类型,端点键,载荷摘要,优先级,状态,入队时,更新时) VALUES (?,?,?,?,?,?,?,?)",
             (事件号, 类型, 端点键, 摘要, 优先级, "待投", t, t),
         )
+        conn.execute(
+            "INSERT INTO 事件边(事件号, 端点键, 入队时) VALUES (?, ?, ?)",
+            (事件号, 端点键, t),
+        )
         conn.execute("INSERT INTO 操作留痕(时刻,操作,事件号,详情) VALUES (?,?,?,?)",
                      (t, "入队", 事件号, 类型))
         conn.commit()
-        _丢掉边(事件号, 端点键)
         return dict(conn.execute("SELECT * FROM 事件 WHERE 事件号=?", (事件号,)).fetchone())
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
-
-def _丢掉边(事件号: str, 端点键: str) -> None:
-    edge = 连接()
-    try:
-        edge.execute("BEGIN")
-        edge.execute(
-            "CREATE TABLE IF NOT EXISTS 事件边("
-            "编号 INTEGER PRIMARY KEY AUTOINCREMENT, 事件号 TEXT NOT NULL, 端点键 TEXT NOT NULL)"
-        )
-        edge.execute(
-            "INSERT INTO 事件边(事件号, 端点键) VALUES (?, ?)",
-            (事件号, 端点键),
-        )
-        edge.execute("ROLLBACK")
-    finally:
-        edge.close()

@@ -9,6 +9,7 @@ from app.services import side as side_svc
 from app.services import side_cutover as side_cut_svc
 from app.services import side_dualwrite as side_dual_svc
 from app.services import side_audit as side_audit_svc
+from app.services import 无边账册 as 无边账册_svc
 
 _STATIC = Path(__file__).resolve().parent / "static"
 
@@ -96,6 +97,27 @@ def create_app() -> Flask:
     @app.get("/api/投递")
     def api_投递列表():
         return jsonify(签名目录.投递列表())
+
+    @app.get("/api/待发")
+    def api_待发():
+        # 待发读集合：只含边表齐全事件，无边影子不混入
+        return jsonify({"待发": 签名目录.待发列表()})
+
+    @app.get("/api/无边账册")
+    def api_无边账册():
+        return jsonify({"账册": 无边账册_svc.列表()})
+
+    @app.post("/api/无边账册/补边")
+    def api_无边补边():
+        body = request.get_json(force=True, silent=True) or {}
+        try:
+            return jsonify(无边账册_svc.补边销册(body["事件号"]))
+        except (KeyError, ValueError) as e:
+            return jsonify({"错误": str(e)}), 400
+
+    @app.get("/api/side/对账")
+    def api_side_对账():
+        return jsonify(无边账册_svc.对账())
 
     @app.post("/api/投递")
     def api_投递():

@@ -72,6 +72,22 @@ CREATE TABLE IF NOT EXISTS 操作留痕 (
   事件号 TEXT NOT NULL DEFAULT '',
   详情 TEXT NOT NULL DEFAULT ''
 );
+-- 事件与边必须同事务同在；事件号唯一，杜绝两路并发互相覆盖半截提交
+CREATE TABLE IF NOT EXISTS 事件边 (
+  编号 INTEGER PRIMARY KEY AUTOINCREMENT,
+  事件号 TEXT NOT NULL UNIQUE,
+  端点键 TEXT NOT NULL,
+  入队时 TEXT NOT NULL DEFAULT ''
+);
+-- 旁路账册：无边事件就近拒回留痕，不混进待发读集合
+CREATE TABLE IF NOT EXISTS 无边账册 (
+  编号 INTEGER PRIMARY KEY AUTOINCREMENT,
+  事件号 TEXT NOT NULL UNIQUE,
+  端点键 TEXT NOT NULL DEFAULT '',
+  原因 TEXT NOT NULL DEFAULT '',
+  状态 TEXT NOT NULL DEFAULT '已拒回',
+  记册时 TEXT NOT NULL
+);
 """
 
 
@@ -123,6 +139,18 @@ def 初始化库() -> None:
             "INSERT INTO 投递尝试(尝试号,事件号,端点键,签名摘要,状态,响应码,说明,投递时) VALUES (?,?,?,?,?,?,?,?)",
             ("TRY-demo-01", "EVT-demo-04", "ep-notify", "sig-demo", "成功", 200, "ok", t),
         )
+        # 账实同在：种子事件同步补边，杜绝一上来就挂无边红灯
+        for 演示事件号, 演示端点键 in [
+            ("EVT-demo-01", "ep-billing"),
+            ("EVT-demo-02", "ep-notify"),
+            ("EVT-demo-03", "ep-audit"),
+            ("EVT-demo-04", "ep-notify"),
+            ("EVT-demo-05", "ep-billing"),
+        ]:
+            conn.execute(
+                "INSERT INTO 事件边(事件号,端点键,入队时) VALUES (?,?,?)",
+                (演示事件号, 演示端点键, t),
+            )
         conn.execute(
             "INSERT INTO 死信(死信号,事件号,端点键,失败次数,末次原因,状态,入匣时) VALUES (?,?,?,?,?,?,?)",
             ("DL-demo-01", "EVT-demo-05", "ep-billing", 3, "连接超时", "待处置", t),

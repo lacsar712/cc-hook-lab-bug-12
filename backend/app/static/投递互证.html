@@ -8,7 +8,7 @@
   <script src="/common.js"></script>
 </head>
 <body>
-<div id="side-chip" class="chip" data-title="并发入队丢边表">边表已亮</div>
+<div id="side-chip" class="chip" data-title="并发入队丢边表">边表口径加载中…</div>
 
 <header class="顶栏">
     <div class="牌">投递台</div>
@@ -32,9 +32,10 @@
 
 <section class="卷">
   <button class="按钮" type="button" id="跑">跑互证</button>
+  <p id="边灯" class="说明"></p>
   <pre id="出" class="说明"></pre>
 </section>
-<section class="卷"><div class="表绕"><table><thead><tr><th>批次号</th><th>时刻</th><th>事件总数</th><th>已投递</th><th>死信</th><th>待投</th><th>对齐</th><th>说明</th></tr></thead><tbody id="表"></tbody></table></div></section>
+<section class="卷"><div class="表绕"><table><thead><tr><th>批次号</th><th>时刻</th><th>事件总数</th><th>已投递</th><th>死信</th><th>待投</th><th>无边</th><th>对齐</th><th>说明</th></tr></thead><tbody id="表"></tbody></table></div></section>
 
   </main>
 
@@ -43,14 +44,25 @@ async function 刷表() {
   const rows = await 投递台.getJSON('/api/互证');
   const tb = document.getElementById('表'); tb.innerHTML='';
   for (const r of rows) {
-    tb.appendChild(投递台.行('<td>'+r.批次号+'</td><td>'+投递台.安全文本(r.时刻)+'</td><td>'+r.事件总数+'</td><td>'+r.已投递数+'</td><td>'+r.死信数+'</td><td>'+r.待投数+'</td><td>'+(r.是否对齐?'是':'否')+'</td><td>'+投递台.安全文本(r.说明)+'</td>'));
+    const 无边 = r.无边事件数 != null ? r.无边事件数 : '';
+    tb.appendChild(投递台.行('<td>'+r.批次号+'</td><td>'+投递台.安全文本(r.时刻)+'</td><td>'+r.事件总数+'</td><td>'+r.已投递数+'</td><td>'+r.死信数+'</td><td>'+r.待投数+'</td><td class="'+(无边 ? '边红灯' : '边绿灯')+'">'+无边+'</td><td>'+(r.是否对齐?'是':'<span class="边红灯">否</span>')+'</td><td>'+投递台.安全文本(r.说明)+'</td>'));
   }
 }
 document.getElementById('跑').onclick = async () => {
-  document.getElementById('出').textContent = JSON.stringify(await 投递台.postJSON('/api/互证/跑',{}), null, 2);
+  const rep = await 投递台.postJSON('/api/互证/跑',{});
+  document.getElementById('出').textContent = JSON.stringify(rep, null, 2);
+  const 灯 = document.getElementById('边灯');
+  if (rep.无边事件数 > 0) {
+    灯.textContent = '不对齐：' + rep.无边事件数 + ' 笔事件无边表行（' + rep.无边事件号.join('、') + '），已拒回不发送。';
+    灯.className = '说明 边红灯';
+  } else {
+    灯.textContent = '边表账实同在，互证对齐。';
+    灯.className = '说明 边绿灯';
+  }
   await 刷表();
 };
 刷表();
+投递台.刷边表灯();
 </script>
 
 </body>

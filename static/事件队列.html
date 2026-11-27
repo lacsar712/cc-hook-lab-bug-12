@@ -8,7 +8,7 @@
   <script src="/common.js"></script>
 </head>
 <body>
-<div id="side-chip" class="chip" data-title="并发入队丢边表">边表已亮</div>
+<div id="side-chip" class="chip" data-title="并发入队丢边表">边表口径加载中…</div>
 
 <header class="顶栏">
     <div class="牌">投递台</div>
@@ -39,7 +39,7 @@
   <button class="按钮" type="button" id="入队钮">入队（待投）</button>
   <button class="按钮 次" type="button" id="夹具钮">灌夹具样例</button>
 </section>
-<section class="卷"><div class="表绕"><table><thead><tr><th>事件号</th><th>事件类型</th><th>端点键</th><th>载荷摘要</th><th>状态</th></tr></thead><tbody id="表"></tbody></table></div></section>
+<section class="卷"><div class="表绕"><table><thead><tr><th>事件号</th><th>事件类型</th><th>端点键</th><th>载荷摘要</th><th>状态</th><th>边表</th></tr></thead><tbody id="表"></tbody></table></div></section>
 
   </main>
 
@@ -48,9 +48,12 @@ async function 刷表() {
   const rows = await 投递台.getJSON('/api/事件');
   const tb = document.getElementById('表'); tb.innerHTML='';
   for (const r of rows) {
-    const tr = 投递台.行('<td>'+投递台.安全文本(r.事件号)+'</td><td>'+投递台.安全文本(r.事件类型)+'</td><td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.载荷摘要)+'</td><td></td>');
+    const tr = 投递台.行('<td>'+投递台.安全文本(r.事件号)+'</td><td>'+投递台.安全文本(r.事件类型)+'</td><td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.载荷摘要)+'</td><td></td><td></td>');
     tr.children[4].appendChild(投递台.徽章(r.状态));
-    tr.children[4].appendChild(投递台.徽章('边已齐'));
+    // 边表口径以接口为准：无边即红，不再写死“边已齐”
+    const 边章 = 投递台.徽章(r.边齐全 ? '边已齐' : '边缺失');
+    边章.classList.add(r.边齐全 ? '边绿灯' : '边红灯');
+    tr.children[5].appendChild(边章);
     tb.appendChild(tr);
   }
 }
@@ -72,6 +75,7 @@ document.getElementById('夹具钮').onclick = async () => {
   await 刷表();
 };
 刷表();
+投递台.刷边表灯();
 </script>
 
 </body>

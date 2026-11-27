@@ -34,8 +34,9 @@
   <p class="消息" id="消息"></p>
   <button class="按钮" type="button" id="投递钮">签名投递一次</button>
   <button class="按钮 次" type="button" id="批量钮">批量重试待投</button>
+  <p id="边灯" class="说明"></p>
 </section>
-<section class="卷"><div class="表绕"><table><thead><tr><th>尝试号</th><th>事件号</th><th>端点键</th><th>签名摘要</th><th>状态</th><th>响应码</th></tr></thead><tbody id="表"></tbody></table></div></section>
+<section class="卷"><div class="表绕"><table><thead><tr><th>尝试号</th><th>事件号</th><th>端点键</th><th>签名摘要</th><th>状态</th><th>响应码</th><th>边表</th></tr></thead><tbody id="表"></tbody></table></div></section>
 
   </main>
 
@@ -44,8 +45,19 @@ async function 刷表() {
   const rows = await 投递台.getJSON('/api/投递');
   const tb = document.getElementById('表'); tb.innerHTML='';
   for (const r of rows) {
-    const tr = 投递台.行('<td>'+投递台.安全文本(r.尝试号)+'</td><td>'+投递台.安全文本(r.事件号)+'</td><td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.签名摘要)+'</td><td></td><td>'+投递台.安全文本(r.响应码)+'</td>');
-    tr.children[4].appendChild(投递台.徽章(r.状态)); tb.appendChild(tr);
+    const tr = 投递台.行('<td>'+投递台.安全文本(r.尝试号)+'</td><td>'+投递台.安全文本(r.事件号)+'</td><td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.签名摘要)+'</td><td></td><td>'+投递台.安全文本(r.响应码)+'</td><td></td>');
+    tr.children[4].appendChild(投递台.徽章(r.状态));
+    tr.children[6].appendChild(投递台.边章(r.边齐全));
+    tb.appendChild(tr);
+  }
+  const b = await 投递台.getJSON('/api/side/对账');
+  const 灯 = document.getElementById('边灯');
+  if (b.无边事件数 > 0) {
+    灯.textContent = '待发读集合只收边表齐全事件；当前 ' + b.无边事件数 + ' 笔无边影子已拒回账册，不发送：' + b.无边事件号.join('、');
+    灯.className = '说明 边红灯';
+  } else {
+    灯.textContent = '待发读集合 ' + b.待发边齐全数 + ' 笔，边表全部齐全。';
+    灯.className = '说明 边绿灯';
   }
 }
 document.getElementById('投递钮').onclick = async () => {
@@ -57,7 +69,7 @@ document.getElementById('投递钮').onclick = async () => {
     });
     消息.textContent = JSON.stringify(rep);
     await 刷表();
-  } catch (e) { 消息.textContent = e.message; }
+  } catch (e) { 消息.textContent = e.message; await 刷表(); }
 };
 document.getElementById('批量钮').onclick = async () => {
   const rep = await 投递台.postJSON('/api/投递/批量重试', {});

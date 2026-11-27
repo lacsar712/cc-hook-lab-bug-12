@@ -5,6 +5,7 @@ import uuid
 from app.db import 连接
 from app.services.时间 import 此刻
 from app.services import 签名目录
+from app.services import 无边账册
 
 
 def _签名(密钥版本: str, 事件号: str, 摘要: str) -> str:
@@ -14,7 +15,10 @@ def _签名(密钥版本: str, 事件号: str, 摘要: str) -> str:
 
 
 def 投递一次(事件号: str, 强制失败: bool = False) -> dict:
-    """对事件执行一次签名投递。本地模拟：默认成功；强制失败或端点停用则记失败。"""
+    """对事件执行一次签名投递。本地模拟：默认成功；强制失败或端点停用则记失败。
+
+    账实没有边就不能发：事件在而边表无行时，进旁路账册就近拒回，不产投递尝试。
+    """
     t = 此刻()
     尝试号 = f"TRY-{uuid.uuid4().hex[:10]}"
     conn = 连接()
@@ -23,7 +27,9 @@ def 投递一次(事件号: str, 强制失败: bool = False) -> dict:
         if not ev:
             raise ValueError("无此事件")
         if not _边齐全(conn, 事件号):
-            raise ValueError("边表无此事件")
+            # 无边影子：旁路账册拒回，绝不标成可发送
+            无边账册.拒回(事件号, ev["端点键"], "边表无此事件，投递拒回")
+            raise ValueError("边表无此事件，已入旁路账册拒回")
         if ev["状态"] in ("已投递", "死信"):
             raise ValueError(f"事件状态为{ev['状态']}，不可再投")
         ep = conn.execute("SELECT * FROM 投递端点 WHERE 端点键=?", (ev["端点键"],)).fetchone()
@@ -76,10 +82,10 @@ def 投递一次(事件号: str, 强制失败: bool = False) -> dict:
     finally:
         conn.close()
 
+
 def _边齐全(conn, 事件号: str) -> bool:
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS 事件边("
-        "编号 INTEGER PRIMARY KEY AUTOINCREMENT, 事件号 TEXT NOT NULL, 端点键 TEXT NOT NULL)"
-    )
-    row = conn.execute("SELECT 1 FROM 事件边 WHERE 端点键=?", (事件号,)).fetchone()
+    """边表按事件号核行（历史错用端点键列，已修）。"""
+    row = conn.execute(
+        "SELECT 1 FROM 事件边 WHERE 事件号=? LIMIT 1", (事件号,)
+    ).fetchone()
     return bool(row)

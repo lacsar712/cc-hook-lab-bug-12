@@ -8,7 +8,7 @@
   <script src="/common.js"></script>
 </head>
 <body>
-<div id="side-chip" class="chip" data-title="并发入队丢边表">边表已亮</div>
+<div id="side-chip" class="chip" data-title="并发入队丢边表">边表口径加载中…</div>
 
 <header class="顶栏">
     <div class="牌">投递台</div>
@@ -38,6 +38,12 @@
 </section>
 <section class="卷"><div class="表绕"><table><thead><tr><th>死信号</th><th>事件号</th><th>端点键</th><th>失败次数</th><th>末次原因</th><th>状态</th></tr></thead><tbody id="表"></tbody></table></div></section>
 
+<section class="卷">
+  <h2>旁路账册 · 无边拒回（不进待发）</h2>
+  <p id="无边灯" class="说明"></p>
+  <div class="表绕"><table><thead><tr><th>事件号</th><th>端点键</th><th>原因</th><th>状态</th><th>记册时</th></tr></thead><tbody id="无边表"></tbody></table></div>
+</section>
+
   </main>
 
 <script>
@@ -63,7 +69,23 @@ document.getElementById('作废钮').onclick = async () => {
     await 刷表();
   } catch (e) { document.getElementById('消息').textContent = e.message; }
 };
+async function 刷无边() {
+  const rep = await 投递台.getJSON('/api/无边账册');
+  const tb = document.getElementById('无边表'); tb.innerHTML='';
+  for (const r of rep.账册) {
+    const tr = 投递台.行('<td>'+投递台.安全文本(r.事件号)+'</td><td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.原因)+'</td><td></td><td>'+投递台.安全文本(r.记册时)+'</td>');
+    tr.children[3].appendChild(投递台.边章(false));
+    tb.appendChild(tr);
+  }
+  const 灯 = document.getElementById('无边灯');
+  灯.textContent = rep.账册.length
+    ? '共 ' + rep.账册.length + ' 笔无边事件被就近拒回，未混进待发读集合。'
+    : '暂无无边事件，账实同在。';
+  灯.className = '说明 ' + (rep.账册.length ? '边红灯' : '边绿灯');
+}
 刷表();
+刷无边();
+投递台.刷边表灯();
 </script>
 
 </body>

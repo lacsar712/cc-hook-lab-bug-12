@@ -8,7 +8,7 @@
   <script src="/common.js"></script>
 </head>
 <body>
-<div id="side-chip" class="chip" data-title="并发入队丢边表">边表已亮</div>
+<div id="side-chip" class="chip" data-title="并发入队丢边表">边表口径加载中…</div>
 
 <header class="顶栏">
     <div class="牌">投递台</div>
@@ -68,6 +68,7 @@ document.getElementById('登记').onclick = async () => {
   } catch (e) { document.getElementById('消息').textContent = e.message; }
 };
 刷表();
+投递台.刷边表灯();
 </script>
 
 </body>

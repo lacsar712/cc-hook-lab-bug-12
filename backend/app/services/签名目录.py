@@ -48,6 +48,10 @@ def 概览() -> dict:
             "死信": c("SELECT COUNT(*) FROM 事件 WHERE 状态='死信'"),
             "尝试数": c("SELECT COUNT(*) FROM 投递尝试"),
             "死信匣": c("SELECT COUNT(*) FROM 死信 WHERE 状态='待处置'"),
+            "无边事件数": c(
+                "SELECT COUNT(*) FROM 事件 e LEFT JOIN 事件边 b ON b.事件号=e.事件号 "
+                "WHERE b.编号 IS NULL"
+            ),
             "签名规": 签名规(),
         }
     finally:
@@ -57,7 +61,17 @@ def 概览() -> dict:
 def 事件列表() -> list:
     conn = 连接()
     try:
-        return [dict(r) for r in conn.execute("SELECT * FROM 事件 ORDER BY 入队时 DESC").fetchall()]
+        rows = conn.execute(
+            "SELECT e.*, CASE WHEN b.编号 IS NULL THEN 0 ELSE 1 END AS 边齐全 "
+            "FROM 事件 e LEFT JOIN 事件边 b ON b.事件号 = e.事件号 "
+            "ORDER BY e.入队时 DESC"
+        ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["边齐全"] = bool(d["边齐全"])
+            out.append(d)
+        return out
     finally:
         conn.close()
 
@@ -69,6 +83,10 @@ def 事件一条(事件号: str) -> dict | None:
         if not row:
             return None
         d = dict(row)
+        edge = conn.execute(
+            "SELECT 1 FROM 事件边 WHERE 事件号=? LIMIT 1", (事件号,)
+        ).fetchone()
+        d["边齐全"] = bool(edge)
         d["尝试"] = [dict(x) for x in conn.execute(
             "SELECT * FROM 投递尝试 WHERE 事件号=? ORDER BY 投递时 DESC", (事件号,)
         ).fetchall()]
@@ -79,12 +97,34 @@ def 事件一条(事件号: str) -> dict | None:
         conn.close()
 
 
+def 待发列表() -> list:
+    """待发读集合：只含边表齐全的待投/投递中事件，无边影子不混进。"""
+    conn = 连接()
+    try:
+        rows = conn.execute(
+            "SELECT e.*, 1 AS 边齐全 FROM 事件 e "
+            "JOIN 事件边 b ON b.事件号 = e.事件号 "
+            "WHERE e.状态 IN ('待投','投递中') ORDER BY e.入队时"
+        ).fetchall()
+        return [dict(r, 边齐全=True) for r in rows]
+    finally:
+        conn.close()
+
+
 def 投递列表() -> list:
     conn = 连接()
     try:
-        return [dict(r) for r in conn.execute(
-            "SELECT * FROM 投递尝试 ORDER BY 投递时 DESC LIMIT 200"
-        ).fetchall()]
+        rows = conn.execute(
+            "SELECT t.*, CASE WHEN b.编号 IS NULL THEN 0 ELSE 1 END AS 边齐全 "
+            "FROM 投递尝试 t LEFT JOIN 事件边 b ON b.事件号 = t.事件号 "
+            "ORDER BY t.投递时 DESC LIMIT 200"
+        ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["边齐全"] = bool(d["边齐全"])
+            out.append(d)
+        return out
     finally:
         conn.close()
 
